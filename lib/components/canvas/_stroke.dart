@@ -245,9 +245,12 @@ class Stroke {
     final polygon = getStroke(
       skipPoints(points, quality.N),
       options: quality.isLowQuality
-          // Morisnote: keep streamline while drawing so the live stroke is
-          // already smoothed — no snap when the stroke finishes.
-          ? options.copyWith(simulatePressure: false, smoothing: 0)
+          // Morisnote: keep the full streamline+smoothing while drawing so the
+          // live stroke matches the finished one — no snap, no jitter.
+          ? options.copyWith(
+              simulatePressure: false,
+              smoothing: options.smoothing == 0 ? null : 0.32,
+            )
           : options,
       rememberSimulatedPressure: rememberSimulatedPressure,
     );

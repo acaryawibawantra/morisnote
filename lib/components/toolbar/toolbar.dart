@@ -55,7 +55,10 @@ class Toolbar extends StatefulWidget {
 
   final bool readOnly;
 
-  final ValueChanged<Tool> setTool;
+  /// Morisnote: [viaPenDoubleTap] marks the eraser as entered from the pen
+  /// double-tap shortcut so the editor auto-returns to the pen after one
+  /// erase (Notewise behavior).
+  final void Function(Tool tool, {bool viaPenDoubleTap}) setTool;
   final Tool currentTool;
   final ValueChanged<Color> setColor;
 
@@ -89,6 +92,10 @@ class Toolbar extends StatefulWidget {
 }
 
 class _ToolbarState extends State<Toolbar> {
+  /// Morisnote: tracks the last pen-button tap for the double-tap → eraser
+  /// shortcut.
+  DateTime? _lastPenTap;
+
   ValueNotifier<bool> showExportOptions = ValueNotifier(false);
   ValueNotifier<bool> showColorOptions = ValueNotifier(false);
   ValueNotifier<ToolOptions> toolOptionsType = ValueNotifier(ToolOptions.hide);
@@ -233,15 +240,15 @@ class _ToolbarState extends State<Toolbar> {
               .hide => const SizedBox.square(dimension: SizePicker.smallLength),
               .pen => PenModal(
                 getTool: () => Pen.currentPen,
-                setTool: widget.setTool,
+                setTool: (tool) => widget.setTool(tool),
               ),
               .highlighter => PenModal(
                 getTool: () => Highlighter.currentHighlighter,
-                setTool: widget.setTool,
+                setTool: (tool) => widget.setTool(tool),
               ),
               .pencil => PenModal(
                 getTool: () => Pencil.currentPencil,
-                setTool: widget.setTool,
+                setTool: (tool) => widget.setTool(tool),
               ),
               .select => SelectionBar(
                 duplicateSelection: widget.duplicateSelection,
@@ -333,6 +340,21 @@ class _ToolbarState extends State<Toolbar> {
                 enabled: !widget.readOnly,
                 onPressed: () {
                   if (widget.currentTool == Pen.currentPen) {
+                    // Morisnote: double-tap the pen button → eraser (like
+                    // Notewise/GoodNotes double-tap-your-pen). Second
+                    // double-tap returns to the pen.
+                    final now = DateTime.now();
+                    if (_lastPenTap != null &&
+                        now.difference(_lastPenTap!) <
+                            const Duration(milliseconds: 400)) {
+                      _lastPenTap = null;
+                      widget.setTool(
+                        Eraser(),
+                        viaPenDoubleTap: true,
+                      );
+                      return;
+                    }
+                    _lastPenTap = now;
                     if (toolOptionsType.value == .pen) {
                       toolOptionsType.value = .hide;
                     } else {

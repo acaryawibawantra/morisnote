@@ -7,13 +7,14 @@ import 'package:saber/data/ai/ai_settings.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/handwriting_ocr.dart';
 
-/// Morisnote: "Tanya AI" tab — a chat that streams answers from an
+/// Morisnote: "Tanya AI" chat panel — streams answers from an
 /// OpenAI-compatible endpoint (9router by default) and renders LaTeX.
-class AiChatPage extends StatefulWidget {
-  const AiChatPage({super.key});
+/// Embedded in the AI tab and in the editor's AI sidebar.
+class AiChatPanel extends StatefulWidget {
+  const AiChatPanel({super.key});
 
   @override
-  State<AiChatPage> createState() => _AiChatPageState();
+  State<AiChatPanel> createState() => _AiChatPanelState();
 }
 
 class _ChatMessage {
@@ -28,7 +29,7 @@ class _Attachment {
   final String text;
 }
 
-class _AiChatPageState extends State<AiChatPage> {
+class _AiChatPanelState extends State<AiChatPanel> {
   static const _systemPrompt =
       'Kamu tutor matematika untuk mahasiswa Indonesia. Jawab dalam bahasa '
       'Indonesia, ringkas, dan langkah demi langkah. Tulis semua rumus dalam '
@@ -236,34 +237,37 @@ class _AiChatPageState extends State<AiChatPage> {
     final theme = Theme.of(context);
     final attachment = _attachment;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Tanya AI'),
-        actions: [
-          IconButton(
-            tooltip: 'Lampirkan catatan',
-            onPressed: _sending ? null : _attachNote,
-            icon: const Icon(Icons.attach_file),
-          ),
-          IconButton(
-            tooltip: 'Koneksi AI',
-            onPressed: _openSettings,
-            icon: const Icon(Icons.settings_outlined),
-          ),
-          IconButton(
-            tooltip: 'Bersihkan percakapan',
-            onPressed: _sending
-                ? null
-                : () => setState(() {
-                      _messages.clear();
-                      _error = null;
-                    }),
-            icon: const Icon(Icons.delete_outline),
-          ),
-        ],
-      ),
-      body: Column(
+    return Column(
         children: [
+          // Morisnote: compact header for the embedded sidebar panel
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+            child: Row(
+              children: [
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Lampirkan catatan',
+                  onPressed: _sending ? null : _attachNote,
+                  icon: const Icon(Icons.attach_file, size: 20),
+                ),
+                IconButton(
+                  tooltip: 'Koneksi AI',
+                  onPressed: _openSettings,
+                  icon: const Icon(Icons.settings_outlined, size: 20),
+                ),
+                IconButton(
+                  tooltip: 'Bersihkan percakapan',
+                  onPressed: _sending
+                      ? null
+                      : () => setState(() {
+                            _messages.clear();
+                            _error = null;
+                          }),
+                  icon: const Icon(Icons.delete_outline, size: 20),
+                ),
+              ],
+            ),
+          ),
           Expanded(
             child: _messages.isEmpty
                 ? _EmptyState(onExample: (example) {
@@ -371,8 +375,7 @@ class _AiChatPageState extends State<AiChatPage> {
               ),
             ),
           ),
-        ],
-      ),
+    ],
     );
   }
 }
@@ -414,6 +417,19 @@ class _EmptyState extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Morisnote: full-page wrapper for the AI tab in the navbar.
+class AiChatPage extends StatelessWidget {
+  const AiChatPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tanya AI')),
+      body: const AiChatPanel(),
     );
   }
 }

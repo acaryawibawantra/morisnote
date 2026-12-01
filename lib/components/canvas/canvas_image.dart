@@ -127,20 +127,20 @@ class _CanvasImageState extends State<CanvasImage> {
                   active = !active;
                   return;
                 }
+                active = true; // so the pan handlers below can drag it
                 showImageMenu();
               },
               // Morisnote: long-press opens image options even before the
               // image is selected — discoverability.
               onLongPress: showImageMenu,
               onSecondaryTap: showImageMenu,
-              onPanStart: active
-                  ? (details) {
-                      panStartRect = widget.image.dstRect;
-                    }
-                  : null,
-              onPanUpdate: active
-                  ? (details) {
-                      setState(() {
+              // Morisnote: drag works regardless of the action sheet, so a
+              // cropped image can be moved right away.
+              onPanStart: (details) {
+                panStartRect = widget.image.dstRect;
+              },
+              onPanUpdate: (details) {
+                setState(() {
                         final fivePercent = min(
                           widget.pageSize.width * 0.05,
                           widget.pageSize.height * 0.05,
@@ -162,23 +162,22 @@ class _CanvasImageState extends State<CanvasImage> {
                           widget.image.dstRect.height,
                         );
                       });
-                    }
-                  : null,
-              onPanEnd: active
-                  ? (details) {
-                      if (panStartRect == widget.image.dstRect) return;
-                      widget.image.onMoveImage?.call(
-                        widget.image,
-                        .fromLTRB(
-                          widget.image.dstRect.left - panStartRect.left,
-                          widget.image.dstRect.top - panStartRect.top,
-                          widget.image.dstRect.right - panStartRect.right,
-                          widget.image.dstRect.bottom - panStartRect.bottom,
-                        ),
-                      );
-                      panStartRect = .zero;
-                    }
-                  : null,
+              },
+              // Morisnote: drag works regardless of the action sheet, so a
+              // cropped image can be moved right away.
+              onPanEnd: (details) {
+                if (panStartRect == widget.image.dstRect) return;
+                widget.image.onMoveImage?.call(
+                  widget.image,
+                  .fromLTRB(
+                    widget.image.dstRect.left - panStartRect.left,
+                    widget.image.dstRect.top - panStartRect.top,
+                    widget.image.dstRect.right - panStartRect.right,
+                    widget.image.dstRect.bottom - panStartRect.bottom,
+                  ),
+                );
+                panStartRect = .zero;
+              },
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   border: Border.all(

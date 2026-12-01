@@ -120,7 +120,9 @@ class Pen extends Tool {
   static StrokeOptions get highlighterOptions =>
       defaultOptions.copyWith(size: 50);
   static StrokeOptions get pencilOptions => defaultOptions.copyWith(
-    streamline: 0.1,
+    // Morisnote: match the pen's streamline so pencil strokes are just as
+    // smooth (0.1 made every pencil stroke look jittery).
+    streamline: 0.45,
     start: StrokeEndOptions.start(taperEnabled: true, customTaper: 1),
     end: StrokeEndOptions.end(taperEnabled: true, customTaper: 1),
   );

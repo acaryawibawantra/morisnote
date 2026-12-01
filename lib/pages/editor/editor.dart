@@ -27,8 +27,9 @@ import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
 import 'package:saber/components/editor/read_only_banner.dart';
-import 'package:saber/components/editor/recording_sheet.dart';
+import 'package:saber/components/ai/ai_sidebar.dart';
 import 'package:saber/components/editor/ocr_sheet.dart';
+import 'package:saber/components/editor/recording_sheet.dart';
 import 'package:saber/components/editor/ruler_bar.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
@@ -142,9 +143,9 @@ class EditorState extends State<Editor> {
   /// Morisnote: scribble-to-erase tuning.
   static const _scribbleMinExtent = 48.0;
   static const _scribbleMaxExtent = 1400.0;
-  static const _scribbleMinReversals = 4;
-  static const _scribbleReversalHysteresis = 8.0;
-  static const _scribbleMinPathRatio = 2.5;
+  static const _scribbleMinReversals = 3;
+  static const _scribbleReversalHysteresis = 6.0;
+  static const _scribbleMinPathRatio = 2.0;
   static const _scribbleCellSize = 16.0;
 
   /// Morisnote: auto shape snapping tuning.
@@ -207,6 +208,13 @@ class EditorState extends State<Editor> {
 
   /// The last non-Eraser [currentTool] value.
   late Tool _lastNonEraserTool = Pen.currentPen;
+
+  /// Morisnote: true while the eraser was entered via the pen double-tap
+  /// shortcut, so it auto-returns to the pen after one erase.
+  bool _eraserViaPenDoubleTap = false;
+
+  /// Morisnote: AI tutor sidebar visibility.
+  bool _aiSidebarOpen = false;
 
   /// If the stylus button is pressed, or was pressed, during the current draw gesture.
   ///
@@ -1085,9 +1093,12 @@ class EditorState extends State<Editor> {
         history.recordChange(HistoricAdd(strokes: [newStroke], images: []));
       } else if (currentTool is Eraser) {
         final erased = (currentTool as Eraser).onDragEnd();
-        if (stylusButtonWasPressed || stows.disableEraserAfterUse.value) {
-          // restore previous tool
+        if (stylusButtonWasPressed || stows.disableEraserAfterUse.value ||
+            // Morisnote: eraser entered via the pen double-tap shortcut
+            // switches back to the pen after one erase (Notewise behavior).
+            _eraserViaPenDoubleTap) {
           stylusButtonWasPressed = false;
+          _eraserViaPenDoubleTap = false;
           currentTool = _lastNonEraserTool;
         }
         if (erased.isEmpty) return;
@@ -1928,11 +1939,15 @@ class EditorState extends State<Editor> {
         bottom: stows.editorToolbarAlignment.value != AxisDirection.up,
         child: Toolbar(
           readOnly: coreInfo.readOnly,
-          setTool: (tool) {
+          setTool: (tool, {viaPenDoubleTap = false}) {
             if (tool is Eraser && currentTool is Eraser) {
               // setTool(Eraser) is a special case to toggle the eraser on/off
               tool = _lastNonEraserTool;
             }
+
+            // Morisnote: eraser from the pen double-tap shortcut auto-returns
+            // to the pen after one erase; eraser from the toolbar stays.
+            _eraserViaPenDoubleTap = viaPenDoubleTap;
 
             currentTool = tool;
 
@@ -2293,6 +2308,16 @@ class EditorState extends State<Editor> {
                     },
                   ),
                   IconButton(
+                    icon: const Icon(Icons.auto_awesome),
+                    tooltip: 'Tanya AI',
+                    color: _aiSidebarOpen
+                        ? Theme.of(context).colorScheme.primary
+                        : null,
+                    onPressed: () => setState(
+                      () => _aiSidebarOpen = !_aiSidebarOpen,
+                    ),
+                  ),
+                  IconButton(
                     icon: const AdaptiveIcon(
                       icon: Icons.more_vert,
                       cupertinoIcon: CupertinoIcons.ellipsis_vertical,
@@ -2310,7 +2335,23 @@ class EditorState extends State<Editor> {
                   ),
                 ],
               ),
-        body: body,
+        body: Stack(
+          children: [
+            body,
+            if (_aiSidebarOpen)
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: MediaQuery.sizeOf(context).width * 0.35 < 400
+                    ? MediaQuery.sizeOf(context).width * 0.55
+                    : 400,
+                child: AiSidebar(
+                  onClose: () => setState(() => _aiSidebarOpen = false),
+                ),
+              ),
+          ],
+        ),
         floatingActionButton:
             (DynamicMaterialApp.isFullscreen &&
                 !stows.editorToolbarShowInFullscreen.value)
